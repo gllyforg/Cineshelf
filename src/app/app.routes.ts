@@ -1,0 +1,9 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './guards/auth.guard';
+
+export const routes: Routes = [
+  { path: '', loadChildren: () => import('./public/public.routes').then(m => m.PUBLIC_ROUTES) },
+  { path: '', loadChildren: () => import('./auth/auth.routes').then(m => m.AUTH_ROUTES) },
+  { path: 'account', canActivate: [authGuard], loadChildren: () => import('./private/private.routes').then(m => m.PRIVATE_ROUTES) },
+  { path: '**', redirectTo: '' }
+];
