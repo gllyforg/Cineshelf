@@ -1,9 +1,12 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+
+const ADMIN_EMAIL = 'admin@cineshelf.local';
 
 export const adminGuard: CanActivateFn = () => {
-  const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.isAdmin() ? true : router.createUrlTree(['/login']);
+  const session = JSON.parse(localStorage.getItem('cineshelf_session') || 'null');
+  return session?.email === ADMIN_EMAIL
+    ? true
+    : router.createUrlTree(['/admin/login']);
 };

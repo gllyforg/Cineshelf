@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { AuthService } from '../services/auth.service';
 
 export interface AdminUser {
   name: string;
@@ -23,27 +24,23 @@ export interface AdminMovie {
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
+  constructor(private auth: AuthService) {}
   private readonly usersKey = 'cineshelf_users';
   private readonly moviesKey = 'cineshelf_movies';
   private readonly adminEmail = 'admin@cineshelf.local';
 
-  getUsers(): AdminUser[] {
-    return this.read<AdminUser[]>(this.usersKey, []);
+  async getUsers(): Promise<AdminUser[]> {
+    const response = await fetch('/api/admin/users', { headers: { Authorization: `Bearer ${this.auth.token}` } });
+    if (!response.ok) throw new Error('Не удалось загрузить пользователей');
+    return response.json();
   }
 
   getMovies(): AdminMovie[] {
     return this.read<AdminMovie[]>(this.moviesKey, []);
   }
 
-  deleteUser(email: string): void {
-    if (email.toLowerCase() === this.adminEmail) return;
-    const users = this.getUsers().filter(user => user.email.toLowerCase() !== email.toLowerCase());
-    localStorage.setItem(this.usersKey, JSON.stringify(users));
-
-    const session = this.read<any>( 'cineshelf_session', null);
-    if (session?.email?.toLowerCase() === email.toLowerCase()) {
-      localStorage.removeItem('cineshelf_session');
-    }
+  async deleteUser(email: string): Promise<void> {
+    await fetch('/api/admin/users/' + encodeURIComponent(email), { method: 'DELETE', headers: { Authorization: `Bearer ${this.auth.token}` } });
   }
 
   deleteMovie(id: number): void {

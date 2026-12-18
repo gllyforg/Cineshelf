@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../services/auth.service';
 
 @Component({
   standalone: true,
@@ -41,21 +42,13 @@ export class AdminLoginComponent {
   password = '';
   error = '';
 
-  private readonly adminEmail = 'admin@cineshelf.local';
-  private readonly adminPassword = 'admin123';
+  constructor(private router: Router, private auth: AuthService) {}
 
-  constructor(private router: Router) {}
-
-  submit(): void {
-    if (this.email.trim().toLowerCase() !== this.adminEmail || this.password !== this.adminPassword) {
+  async submit(): Promise<void> {
+    if (await this.auth.adminLogin(this.email, this.password)) {
+      this.router.navigate(['/admin']);
+    } else {
       this.error = 'Неверный email или пароль администратора.';
-      return;
     }
-
-    localStorage.setItem('cineshelf_session', JSON.stringify({
-      name: 'Администратор',
-      email: this.adminEmail
-    }));
-    this.router.navigate(['/admin']);
   }
 }

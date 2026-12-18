@@ -16,7 +16,5 @@ import { AuthService } from '../services/auth.service';
 export class RegisterComponent {
  name=''; email=''; password=''; error='';
  constructor(private auth:AuthService,private router:Router){}
- submit():void { if(this.auth.register(this.name,this.email,this.password)){
-   this.router.navigate([this.auth.isAdmin() ? '/admin' : '/account/library']);
-  }else{this.error='Пользователь с таким email уже существует.';} }
+ async submit():Promise<void> { if(await this.auth.register(this.name,this.email,this.password)){this.router.navigate(['/account/library']);}else{this.error='Такой email уже занят или сервер регистрации недоступен.';} }
 }

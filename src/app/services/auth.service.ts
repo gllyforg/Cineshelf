@@ -1,75 +1,61 @@
 import { Injectable } from '@angular/core';
 
-interface User {
-  name: string;
-  email: string;
-  password: string;
-  role?: 'user' | 'admin';
-}
-
+const API = '/api';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private usersKey = 'cineshelf_users';
   private sessionKey = 'cineshelf_session';
-  // Учебный вариант: этот email получает права администратора.
-  private readonly adminEmail = 'admin@cineshelf.local';
+  private tokenKey = 'cineshelf_token';
 
-  register(name: string, email: string, password: string): boolean {
-    const users: User[] = this.readUsers();
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (users.some(u => u.email.toLowerCase() === normalizedEmail)) return false;
-
-    const role: 'user' | 'admin' = normalizedEmail === this.adminEmail ? 'admin' : 'user';
-    const user: User = { name: name.trim(), email: normalizedEmail, password, role };
-    users.push(user);
-    localStorage.setItem(this.usersKey, JSON.stringify(users));
-    this.saveSession(user);
-    return true;
+  async register(name: string, email: string, password: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${API}/register`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password })
+      });
+      if (!response.ok) return false;
+      const data = await response.json();
+      this.saveSession(data.user, data.token);
+      return true;
+    } catch { return false; }
   }
 
-  login(email: string, password: string): boolean {
-    const normalizedEmail = email.trim().toLowerCase();
-    const users = this.readUsers();
-    const user = users.find(u =>
-      u.email.toLowerCase() === normalizedEmail && u.password === password
-    );
-    if (!user) return false;
-
-    // Поддержка ранее созданной учётной записи администратора без поля role.
-    const role: 'user' | 'admin' =
-      normalizedEmail === this.adminEmail ? 'admin' : (user.role || 'user');
-    this.saveSession({ ...user, role });
-    return true;
+  async login(email: string, password: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${API}/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      if (!response.ok) return false;
+      const data = await response.json();
+      this.saveSession(data.user, data.token);
+      return true;
+    } catch { return false; }
   }
 
-  isAdmin(): boolean {
-    const session = this.readSession();
-    return session?.role === 'admin' || session?.email?.toLowerCase() === this.adminEmail;
+  async adminLogin(email: string, password: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${API}/admin/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      if (!response.ok) return false;
+      const data = await response.json();
+      this.saveSession(data.user, data.token);
+      return true;
+    } catch { return false; }
   }
 
-  logout(): void { localStorage.removeItem(this.sessionKey); }
-  isLoggedIn(): boolean { return !!this.readSession(); }
-
-  get user(): { name: string; email: string; role?: 'user' | 'admin' } | null {
-    return this.readSession();
-  }
-
-  private readUsers(): User[] {
-    try { return JSON.parse(localStorage.getItem(this.usersKey) || '[]'); }
-    catch { return []; }
-  }
+  isAdmin(): boolean { return this.readSession()?.role === 'admin'; }
+  logout(): void { localStorage.removeItem(this.sessionKey); localStorage.removeItem(this.tokenKey); }
+  isLoggedIn(): boolean { return !!this.readSession() && !!localStorage.getItem(this.tokenKey); }
+  get token(): string { return localStorage.getItem(this.tokenKey) || ''; }
+  get user(): { name: string; email: string; role: 'user' | 'admin' } | null { return this.readSession(); }
 
   private readSession(): any {
-    try { return JSON.parse(localStorage.getItem(this.sessionKey) || 'null'); }
-    catch { return null; }
+    try { return JSON.parse(localStorage.getItem(this.sessionKey) || 'null'); } catch { return null; }
   }
-
-  private saveSession(user: User): void {
-    localStorage.setItem(this.sessionKey, JSON.stringify({
-      name: user.name,
-      email: user.email,
-      role: user.role || (user.email.toLowerCase() === this.adminEmail ? 'admin' : 'user')
-    }));
+  private saveSession(user: any, token: string): void {
+    localStorage.setItem(this.sessionKey, JSON.stringify(user));
+    localStorage.setItem(this.tokenKey, token);
   }
 }

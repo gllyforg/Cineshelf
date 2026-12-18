@@ -68,7 +68,7 @@ import { AdminService, AdminUser, AdminMovie } from './admin.service';
           </div>
         } @else { <p class="admin-empty">В хранилище пока нет фильмов.</p> }
       </section>
-      <p class="admin-footnote">Данные панели берутся из localStorage текущего браузера.</p>
+      <p class="admin-footnote">Список аккаунтов загружается с общего сервера CineShelf.</p>
     </section>
   `,
   styles: [`
@@ -103,15 +103,16 @@ export class AdminDashboardComponent {
     return this.movies.filter(movie => movie.favorite).length;
   }
 
-  refresh(): void {
-    this.users = this.data.getUsers();
+  async refresh(): Promise<void> {
     this.movies = this.data.getMovies();
+    try { this.users = await this.data.getUsers(); }
+    catch { this.users = []; alert('Не удалось загрузить пользователей. Проверьте, что сервер запущен.'); }
   }
 
-  removeUser(user: AdminUser): void {
+  async removeUser(user: AdminUser): Promise<void> {
     if (!confirm(`Удалить пользователя ${user.email}?`)) return;
-    this.data.deleteUser(user.email);
-    this.refresh();
+    await this.data.deleteUser(user.email);
+    await this.refresh();
   }
 
   removeMovie(movie: AdminMovie): void {
@@ -122,6 +123,7 @@ export class AdminDashboardComponent {
 
   logout(): void {
     localStorage.removeItem('cineshelf_session');
+    localStorage.removeItem('cineshelf_token');
     this.router.navigate(['/']);
   }
 }
