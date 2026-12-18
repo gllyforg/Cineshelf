@@ -5,9 +5,6 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const DB_FILE = path.join(__dirname, 'db.json');
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@cineshelf.local').toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
-const ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY || '';
 
 function loadDb() {
   try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
@@ -52,6 +49,25 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, { ok: true });
 
+    if (req.method === 'GET' && url.pathname === '/api/admin/setup-status') {
+      return send(res, 200, { available: !db.users.some(u => u.role === 'admin') });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/setup') {
+      const body = await readBody(req);
+      if (db.users.some(u => u.role === 'admin')) return send(res, 409, { error: 'Администратор уже создан. Повторная настройка закрыта.' });
+      const name = String(body.name || 'Администратор').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8) return send(res, 400, { error: 'Укажите корректную почту и пароль не короче 8 символов.' });
+      if (db.users.some(u => u.email === email)) return send(res, 409, { error: 'Пользователь с такой почтой уже существует.' });
+      const pass = hashPassword(password);
+      const admin = { name, email, role: 'admin', salt: pass.salt, passwordHash: pass.hash, createdAt: new Date().toISOString() };
+      db.users.push(admin);
+      const token = makeSession(db, admin);
+      return send(res, 201, { user: publicUser(admin), token });
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/register') {
       const body = await readBody(req);
       const name = String(body.name || '').trim();
@@ -77,50 +93,16 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { user: publicUser(user), token });
     }
 
-if (req.method === 'POST' && url.pathname === '/api/admin/login') {
-  const body = await readBody(req);
-  const email = String(body.email || '').trim().toLowerCase();
-  const password = String(body.password || '');
-  const setupKey = String(body.setupKey || '');
-
-  let admin = db.users.find(u => u.role === 'admin');
-
-  // Первоначальное создание администратора
-  if (!admin) {
-    if (!ADMIN_SETUP_KEY || setupKey !== ADMIN_SETUP_KEY) {
-      return send(res, 403, {
-        error: 'Для первого создания администратора нужен код настройки.'
-      });
+    if (req.method === 'POST' && url.pathname === '/api/admin/login') {
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const admin = db.users.find(u => u.email === email && u.role === 'admin');
+      if (!admin || !verifyPassword(String(body.password || ''), admin)) {
+        return send(res, 401, { error: 'Неверный email или пароль администратора.' });
+      }
+      const token = makeSession(db, admin);
+      return send(res, 200, { user: publicUser(admin), token });
     }
-
-    if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8) {
-      return send(res, 400, {
-        error: 'Введите корректную почту и пароль минимум из 8 символов.'
-      });
-    }
-
-    const pass = hashPassword(password);
-    admin = {
-      name: 'Администратор',
-      email,
-      role: 'admin',
-      salt: pass.salt,
-      passwordHash: pass.hash,
-      createdAt: new Date().toISOString()
-    };
-
-    db.users.push(admin);
-  } else {
-    if (email !== admin.email || !verifyPassword(password, admin)) {
-      return send(res, 401, {
-        error: 'Неверный email или пароль администратора.'
-      });
-    }
-  }
-
-  const token = makeSession(db, admin);
-  return send(res, 200, { user: publicUser(admin), token });
-}
 
     if (req.method === 'GET' && url.pathname === '/api/admin/users') {
       if (!authorizedAdmin(req, db)) return send(res, 401, { error: 'Нет доступа.' });
@@ -130,7 +112,7 @@ if (req.method === 'POST' && url.pathname === '/api/admin/login') {
     if (req.method === 'DELETE' && url.pathname.startsWith('/api/admin/users/')) {
       if (!authorizedAdmin(req, db)) return send(res, 401, { error: 'Нет доступа.' });
       const email = decodeURIComponent(url.pathname.slice('/api/admin/users/'.length)).toLowerCase();
-      if (email === ADMIN_EMAIL) return send(res, 400, { error: 'Нельзя удалить администратора.' });
+      if (db.users.some(u => u.email === email && u.role === 'admin')) return send(res, 400, { error: 'Нельзя удалить администратора.' });
       db.users = db.users.filter(u => u.email !== email);
       db.sessions = db.sessions.filter(s => s.email !== email);
       saveDb(db);

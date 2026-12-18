@@ -35,6 +35,28 @@ export class AuthService {
     } catch { this.errorMessage = 'Не удалось связаться с сервером.'; return false; }
   }
 
+  async isAdminSetupAvailable(): Promise<boolean> {
+    try {
+      const response = await fetch(`${API}/admin/setup-status`, { cache: 'no-store' });
+      const data = await response.json();
+      return response.ok && data.available === true;
+    } catch { return false; }
+  }
+
+  async setupAdmin(name: string, email: string, password: string): Promise<boolean> {
+    this.errorMessage = '';
+    try {
+      const response = await fetch(`${API}/admin/setup`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password })
+      });
+      const data = await response.json();
+      if (!response.ok) { this.errorMessage = data.error || 'Не удалось создать администратора.'; return false; }
+      this.saveSession(data.user, data.token);
+      return true;
+    } catch { this.errorMessage = 'Не удалось связаться с сервером.'; return false; }
+  }
+
   async adminLogin(email: string, password: string): Promise<boolean> {
     this.errorMessage = '';
     try {
