@@ -16,5 +16,7 @@ import { AuthService } from '../services/auth.service';
 export class RegisterComponent {
  name=''; email=''; password=''; error='';
  constructor(private auth:AuthService,private router:Router){}
- submit():void { if(this.auth.register(this.name,this.email,this.password)){this.router.navigate(['/account/library']);}else{this.error='Пользователь с таким email уже существует.';} }
+ submit():void { if(this.auth.register(this.name,this.email,this.password)){
+   this.router.navigate([this.auth.isAdmin() ? '/admin' : '/account/library']);
+  }else{this.error='Пользователь с таким email уже существует.';} }
 }

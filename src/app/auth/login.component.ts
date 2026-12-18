@@ -16,5 +16,7 @@ import { AuthService } from '../services/auth.service';
 export class LoginComponent {
  email=''; password=''; error='';
  constructor(private auth:AuthService,private router:Router){}
- submit():void { if(this.auth.login(this.email,this.password)){this.router.navigate(['/account/library']);}else{this.error='Проверь email и пароль.';} }
+ submit():void { if(this.auth.login(this.email,this.password)){
+   this.router.navigate([this.auth.isAdmin() ? '/admin' : '/account/library']);
+  }else{this.error='Проверь email и пароль.';} }
 }
