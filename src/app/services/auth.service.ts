@@ -5,44 +5,48 @@ const API = '/api';
 export class AuthService {
   private sessionKey = 'cineshelf_session';
   private tokenKey = 'cineshelf_token';
+  errorMessage = '';
 
   async register(name: string, email: string, password: string): Promise<boolean> {
+    this.errorMessage = '';
     try {
       const response = await fetch(`${API}/register`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password })
       });
-      if (!response.ok) return false;
       const data = await response.json();
+      if (!response.ok) { this.errorMessage = data.error || 'Ошибка регистрации.'; return false; }
       this.saveSession(data.user, data.token);
       return true;
-    } catch { return false; }
+    } catch { this.errorMessage = 'Не удалось связаться с сервером регистрации.'; return false; }
   }
 
   async login(email: string, password: string): Promise<boolean> {
+    this.errorMessage = '';
     try {
       const response = await fetch(`${API}/login`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
-      if (!response.ok) return false;
       const data = await response.json();
+      if (!response.ok) { this.errorMessage = data.error || 'Ошибка входа.'; return false; }
       this.saveSession(data.user, data.token);
       return true;
-    } catch { return false; }
+    } catch { this.errorMessage = 'Не удалось связаться с сервером.'; return false; }
   }
 
   async adminLogin(email: string, password: string): Promise<boolean> {
+    this.errorMessage = '';
     try {
       const response = await fetch(`${API}/admin/login`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
-      if (!response.ok) return false;
       const data = await response.json();
+      if (!response.ok) { this.errorMessage = data.error || 'Ошибка входа администратора.'; return false; }
       this.saveSession(data.user, data.token);
       return true;
-    } catch { return false; }
+    } catch { this.errorMessage = 'Не удалось связаться с сервером.'; return false; }
   }
 
   isAdmin(): boolean { return this.readSession()?.role === 'admin'; }

@@ -17,12 +17,12 @@ CINESHELF — ОБЩАЯ РЕГИСТРАЦИЯ И АДМИНКА
 ПУБЛИКАЦИЯ НА RENDER (ПРОСТОЙ ВАРИАНТ ОДНИМ СЕРВИСОМ)
 1. Создать Web Service и подключить репозиторий с этим проектом.
 2. Build Command: npm install && npm run build
-3. Start Command: npm start
+3. Start Command: npm start (НЕ npx serve -s dist/cineshelf/browser -l $PORT)
 4. В Environment Variables можно задать:
    ADMIN_EMAIL = admin@cineshelf.local
    ADMIN_PASSWORD = придумайте_свой_пароль
 5. Открывать сайт по адресу этого Web Service. Он обслуживает и сайт, и API.
-6. Отдельный Static Site для этой версии не нужен.
+6. Отдельный Static Site для этой версии не нужен. Если ранее был создан Static Site, для этой версии открывайте адрес Web Service.
 
 ВХОД В АДМИНКУ
 Открыть /admin/login. По умолчанию:
