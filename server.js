@@ -7,6 +7,7 @@ const PORT = process.env.PORT || 3000;
 const DB_FILE = path.join(__dirname, 'db.json');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@cineshelf.local').toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY || '';
 
 function loadDb() {
   try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
@@ -76,20 +77,50 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { user: publicUser(user), token });
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/admin/login') {
-      const body = await readBody(req);
-      const email = String(body.email || '').trim().toLowerCase();
-      if (email !== ADMIN_EMAIL || String(body.password || '') !== ADMIN_PASSWORD) return send(res, 401, { error: 'Неверные данные администратора.' });
-      let admin = db.users.find(u => u.email === ADMIN_EMAIL);
-      if (!admin) {
-        const pass = hashPassword(ADMIN_PASSWORD);
-        admin = { name: 'Администратор', email: ADMIN_EMAIL, role: 'admin', salt: pass.salt, passwordHash: pass.hash, createdAt: new Date().toISOString() };
-        db.users.push(admin);
-      }
-      admin.role = 'admin';
-      const token = makeSession(db, admin);
-      return send(res, 200, { user: publicUser(admin), token });
+if (req.method === 'POST' && url.pathname === '/api/admin/login') {
+  const body = await readBody(req);
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  const setupKey = String(body.setupKey || '');
+
+  let admin = db.users.find(u => u.role === 'admin');
+
+  // Первоначальное создание администратора
+  if (!admin) {
+    if (!ADMIN_SETUP_KEY || setupKey !== ADMIN_SETUP_KEY) {
+      return send(res, 403, {
+        error: 'Для первого создания администратора нужен код настройки.'
+      });
     }
+
+    if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8) {
+      return send(res, 400, {
+        error: 'Введите корректную почту и пароль минимум из 8 символов.'
+      });
+    }
+
+    const pass = hashPassword(password);
+    admin = {
+      name: 'Администратор',
+      email,
+      role: 'admin',
+      salt: pass.salt,
+      passwordHash: pass.hash,
+      createdAt: new Date().toISOString()
+    };
+
+    db.users.push(admin);
+  } else {
+    if (email !== admin.email || !verifyPassword(password, admin)) {
+      return send(res, 401, {
+        error: 'Неверный email или пароль администратора.'
+      });
+    }
+  }
+
+  const token = makeSession(db, admin);
+  return send(res, 200, { user: publicUser(admin), token });
+}
 
     if (req.method === 'GET' && url.pathname === '/api/admin/users') {
       if (!authorizedAdmin(req, db)) return send(res, 401, { error: 'Нет доступа.' });
